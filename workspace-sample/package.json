@@ -1,0 +1,14 @@
+
+{
+  "name": "sample-project",
+  "version": "1.0.0",
+  "description": "Sample project created by Web IDE Agent",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "echo \"No tests yet\" && exit 0"
+  },
+  "keywords": ["sample", "agent", "demo"],
+  "author": "Web IDE Agent",
+  "license": "MIT"
+}

@@ -1,0 +1,250 @@
+
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Web IDE Agent Events",
+  "description": "Event bus message schemas for internal service communication",
+  "definitions": {
+    "AgentTaskStarted": {
+      "type": "object",
+      "description": "Published when agent starts processing a task",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "agent.task.started"
+        },
+        "run_id": {
+          "type": "string",
+          "description": "Unique run identifier"
+        },
+        "user_id": {
+          "type": "integer",
+          "description": "User who initiated the task"
+        },
+        "task": {
+          "type": "string",
+          "description": "Task description"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["event_type", "run_id", "user_id", "task", "timestamp"]
+    },
+    "AgentStepCompleted": {
+      "type": "object",
+      "description": "Published when agent completes a step",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "agent.step.completed"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "step_number": {
+          "type": "integer"
+        },
+        "step_description": {
+          "type": "string"
+        },
+        "agent": {
+          "type": "string",
+          "enum": ["planner", "coder", "tester"]
+        },
+        "result": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["event_type", "run_id", "step_number", "agent", "timestamp"]
+    },
+    "AgentCheckpointReached": {
+      "type": "object",
+      "description": "Published when agent reaches approval checkpoint",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "agent.checkpoint.reached"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "checkpoint_type": {
+          "type": "string",
+          "description": "Type of operation requiring approval",
+          "examples": ["shell_run", "file_delete"]
+        },
+        "details": {
+          "type": "object",
+          "description": "Details of pending operation",
+          "additionalProperties": true
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["event_type", "run_id", "checkpoint_type", "timestamp"]
+    },
+    "AgentTaskCompleted": {
+      "type": "object",
+      "description": "Published when agent completes entire task",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "agent.task.completed"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "failed", "cancelled"]
+        },
+        "result": {
+          "type": "string",
+          "description": "Final result or error message"
+        },
+        "steps_completed": {
+          "type": "integer"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["event_type", "run_id", "status", "timestamp"]
+    },
+    "CodeExecutionStarted": {
+      "type": "object",
+      "description": "Published when code execution starts in sandbox",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "code.execution.started"
+        },
+        "execution_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string",
+          "enum": ["shell_run", "npm_run", "pytest_run", "playwright_run"]
+        },
+        "command": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["event_type", "execution_id", "tool", "timestamp"]
+    },
+    "CodeExecutionCompleted": {
+      "type": "object",
+      "description": "Published when code execution completes",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "code.execution.completed"
+        },
+        "execution_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "success": {
+          "type": "boolean"
+        },
+        "returncode": {
+          "type": "integer"
+        },
+        "stdout": {
+          "type": "string"
+        },
+        "stderr": {
+          "type": "string"
+        },
+        "duration_ms": {
+          "type": "integer"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["event_type", "execution_id", "success", "returncode", "timestamp"]
+    },
+    "MemoryStored": {
+      "type": "object",
+      "description": "Published when memory is stored in vector database",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "memory.stored"
+        },
+        "memory_id": {
+          "type": "integer"
+        },
+        "user_id": {
+          "type": "integer"
+        },
+        "content_preview": {
+          "type": "string",
+          "description": "First 100 chars of content"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["event_type", "memory_id", "user_id", "timestamp"]
+    },
+    "MemoryRetrieved": {
+      "type": "object",
+      "description": "Published when memory is retrieved from vector database",
+      "properties": {
+        "event_type": {
+          "type": "string",
+          "const": "memory.retrieved"
+        },
+        "user_id": {
+          "type": "integer"
+        },
+        "query": {
+          "type": "string"
+        },
+        "results_count": {
+          "type": "integer"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["event_type", "user_id", "query", "results_count", "timestamp"]
+    }
+  },
+  "oneOf": [
+    { "$ref": "#/definitions/AgentTaskStarted" },
+    { "$ref": "#/definitions/AgentStepCompleted" },
+    { "$ref": "#/definitions/AgentCheckpointReached" },
+    { "$ref": "#/definitions/AgentTaskCompleted" },
+    { "$ref": "#/definitions/CodeExecutionStarted" },
+    { "$ref": "#/definitions/CodeExecutionCompleted" },
+    { "$ref": "#/definitions/MemoryStored" },
+    { "$ref": "#/definitions/MemoryRetrieved" }
+  ]
+}

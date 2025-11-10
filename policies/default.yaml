@@ -1,0 +1,76 @@
+
+# Agent Behavior Configuration
+
+agent_config:
+  model_routing:
+    policy: "LOCAL_FIRST"  # LOCAL_FIRST, CLOUD_ONLY, LOCAL_ONLY
+    vllm_model: "deepseek-coder-6.7b-instruct"
+    openai_models:
+      planner: "gpt-3.5-turbo"
+      coder: "gpt-4-turbo-preview"
+      tester: "gpt-3.5-turbo"
+  
+  execution:
+    max_steps: 10
+    timeout_per_step: 300  # seconds
+    require_approval_for:
+      - shell_run
+      - file_delete
+      - network_access
+  
+  memory:
+    enabled: true
+    max_context_items: 5
+    embedding_model: "text-embedding-ada-002"
+  
+  sandbox:
+    enabled: true
+    resource_limits:
+      memory: "1g"
+      cpu: "1.0"
+      timeout: 300
+    security:
+      seccomp: true
+      readonly_root: false
+      network: "bridge"
+
+prompts:
+  planner:
+    system: |
+      You are a planning agent. Break down tasks into clear, executable steps.
+      Focus on logical order and dependencies between steps.
+      Keep steps specific and actionable.
+  
+  coder:
+    system: |
+      You are a coding agent. Write clean, production-ready code.
+      Follow best practices and include error handling.
+      When creating files, use the FILE: <filename> format.
+  
+  tester:
+    system: |
+      You are a testing agent. Validate code quality and correctness.
+      Check for bugs, edge cases, and best practices.
+      Provide clear PASS/FAIL assessments.
+
+tools:
+  shell_run:
+    enabled: true
+    require_approval: true
+    timeout: 30
+    allowed_commands: []  # empty = all allowed
+  
+  npm_run:
+    enabled: true
+    require_approval: false
+    timeout: 120
+  
+  pytest_run:
+    enabled: true
+    require_approval: false
+    timeout: 60
+  
+  playwright_run:
+    enabled: true
+    require_approval: false
+    timeout: 120
