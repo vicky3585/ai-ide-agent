@@ -1,0 +1,152 @@
+
+version: '3.8'
+
+services:
+  # PostgreSQL with pgvector
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: webide_postgres
+    environment:
+      POSTGRES_DB: webide
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/db/migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: webide_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI Backend
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    container_name: webide_api
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/webide
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      AGENT_SERVICE_URL: http://agent:8001
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./services/api:/app
+      - shared_workspace:/workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Agent Service (LangGraph)
+  agent:
+    build:
+      context: ./services/agent
+      dockerfile: Dockerfile
+    container_name: webide_agent
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/webide
+      REDIS_URL: redis://redis:6379/0
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      VLLM_API_BASE: ${VLLM_API_BASE:-http://vllm:8000/v1}
+      MODEL_ROUTING_POLICY: ${MODEL_ROUTING_POLICY:-LOCAL_FIRST}
+      SANDBOX_CONTAINER: sandbox
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./services/agent:/app
+      - ./policies:/app/policies
+      - shared_workspace:/workspace
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Code-server (VS Code Web)
+  code-server:
+    build:
+      context: ./infra/docker
+      dockerfile: code-server.Dockerfile
+    container_name: webide_code_server
+    environment:
+      PASSWORD: ${IDE_PASSWORD:-admin}
+    ports:
+      - "8443:8080"
+    volumes:
+      - shared_workspace:/workspace
+      - code_server_config:/home/coder/.config/code-server
+
+  # Sandbox Container
+  sandbox:
+    build:
+      context: ./infra/docker
+      dockerfile: sandbox.Dockerfile
+    container_name: webide_sandbox
+    security_opt:
+      - seccomp=/home/ubuntu/web-ide-agent/infra/docker/seccomp-profile.json
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    mem_limit: 1g
+    cpus: 1.0
+    volumes:
+      - shared_workspace:/workspace
+    command: "/bin/bash -c 'cd /workspace && python3 -m http.server 8080'"
+
+  # React Web UI
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    container_name: webide_web
+    ports:
+      - "3000:3000"
+    environment:
+      REACT_APP_API_URL: /api
+    depends_on:
+      - api
+
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: webide_nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      - web
+      - api
+      - code-server
+      - sandbox
+
+volumes:
+  postgres_data:
+  redis_data:
+  shared_workspace:
+  code_server_config:
+
+    driver: bridge

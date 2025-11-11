@@ -1,4 +1,3 @@
-
 version: '3.8'
 
 services:
@@ -6,6 +5,7 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     container_name: webide_postgres
+    network_mode: host
     environment:
       POSTGRES_DB: webide
       POSTGRES_USER: postgres
@@ -13,22 +13,17 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/db/migrations:/docker-entrypoint-initdb.d
-    ports:
-      - "5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
-    networks:
-      - webide_network
 
   # Redis
   redis:
     image: redis:7-alpine
     container_name: webide_redis
-    ports:
-      - "6379:6379"
+    network_mode: host
     volumes:
       - redis_data:/data
     healthcheck:
@@ -36,8 +31,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    networks:
-      - webide_network
 
   # FastAPI Backend
   api:
@@ -45,14 +38,13 @@ services:
       context: ./services/api
       dockerfile: Dockerfile
     container_name: webide_api
+    network_mode: host
     environment:
-      DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/webide
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/webide
+      REDIS_URL: redis://localhost:6379/0
       SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
-      AGENT_SERVICE_URL: http://agent:8001
-    ports:
-      - "8000:8000"
+      AGENT_SERVICE_URL: http://localhost:8001
     volumes:
       - ./services/api:/app
       - shared_workspace:/workspace
@@ -61,8 +53,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - webide_network
 
   # Agent Service (LangGraph)
   agent:
@@ -70,15 +60,14 @@ services:
       context: ./services/agent
       dockerfile: Dockerfile
     container_name: webide_agent
+    network_mode: host
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/webide
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/webide
+      REDIS_URL: redis://localhost:6379/0
       OPENAI_API_KEY: ${OPENAI_API_KEY}
-      VLLM_API_BASE: ${VLLM_API_BASE:-http://vllm:8000/v1}
-      MODEL_ROUTING_POLICY: ${MODEL_ROUTING_POLICY:-LOCAL_FIRST}
-      SANDBOX_CONTAINER: sandbox
-    ports:
-      - "8001:8001"
+      VLLM_API_BASE: ${VLLM_API_BASE:-http://localhost:8000/v1}
+      MODEL_ROUTING_POLICY: ${MODEL_ROUTING_POLICY:-CLOUD_ONLY}
+      SANDBOX_CONTAINER: localhost
     volumes:
       - ./services/agent:/app
       - ./policies:/app/policies
@@ -88,8 +77,6 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - webide_network
 
   # Code-server (VS Code Web)
   code-server:
@@ -97,15 +84,12 @@ services:
       context: ./infra/docker
       dockerfile: code-server.Dockerfile
     container_name: webide_code_server
+    network_mode: host
     environment:
       PASSWORD: ${IDE_PASSWORD:-admin}
-    ports:
-      - "8443:8080"
     volumes:
       - shared_workspace:/workspace
       - code_server_config:/home/coder/.config/code-server
-    networks:
-      - webide_network
 
   # Sandbox Container
   sandbox:
@@ -113,6 +97,7 @@ services:
       context: ./infra/docker
       dockerfile: sandbox.Dockerfile
     container_name: webide_sandbox
+    network_mode: host
     security_opt:
       - seccomp=/home/ubuntu/web-ide-agent/infra/docker/seccomp-profile.json
     cap_drop:
@@ -123,9 +108,7 @@ services:
     cpus: 1.0
     volumes:
       - shared_workspace:/workspace
-    command: "/bin/bash -c 'cd /workspace && python3 -m http.server 8080'"
-    networks:
-      - webide_network
+    command: "/bin/bash -c 'cd /workspace && python3 -m http.server 9090'"
 
   # React Web UI
   web:
@@ -133,21 +116,17 @@ services:
       context: ./web
       dockerfile: Dockerfile
     container_name: webide_web
-    ports:
-      - "3000:3000"
+    network_mode: host
     environment:
       REACT_APP_API_URL: /api
     depends_on:
       - api
-    networks:
-      - webide_network
 
   # Nginx Reverse Proxy
   nginx:
     image: nginx:alpine
     container_name: webide_nginx
-    ports:
-      - "8080:80"
+    network_mode: host
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/conf.d:/etc/nginx/conf.d:ro
@@ -156,15 +135,9 @@ services:
       - api
       - code-server
       - sandbox
-    networks:
-      - webide_network
 
 volumes:
   postgres_data:
   redis_data:
   shared_workspace:
   code_server_config:
-
-networks:
-  webide_network:
-    driver: bridge

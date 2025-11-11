@@ -17,6 +17,8 @@ class AgentRunRequest(BaseModel):
     task: str
     context: Optional[Dict[str, Any]] = None
     require_approval: bool = True
+    auto_fix_enabled: bool = True
+    max_fix_iterations: int = 3
 
 
 class AgentRunResponse(BaseModel):
@@ -40,7 +42,9 @@ async def run_agent(
                     "task": request.task,
                     "user_id": current_user.id,
                     "context": request.context or {},
-                    "require_approval": request.require_approval
+                    "require_approval": request.require_approval,
+                    "auto_fix_enabled": request.auto_fix_enabled,
+                    "max_fix_iterations": request.max_fix_iterations
                 },
                 timeout=300.0
             )

@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import logging
 
-from routers import auth, health, agent
+from routers import auth, health, agent, snapshots
 from database import engine, Base
 from config import settings
 
@@ -43,6 +43,7 @@ app.add_middleware(
 app.include_router(health.router, prefix="/api", tags=["health"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(agent.router, prefix="/api/agent", tags=["agent"])
+app.include_router(snapshots.router, prefix="/api/snapshots", tags=["snapshots"])
 
 
 @app.get("/")

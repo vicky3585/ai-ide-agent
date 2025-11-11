@@ -25,6 +25,8 @@ class RunRequest(BaseModel):
     user_id: int
     context: Optional[Dict[str, Any]] = None
     require_approval: bool = True
+    auto_fix_enabled: bool = True
+    max_fix_iterations: int = 3
 
 
 class RunResponse(BaseModel):
@@ -61,7 +63,10 @@ async def run_agent(request: RunRequest):
             "code_generated": [],
             "test_results": [],
             "status": "running",
-            "messages": []
+            "messages": [],
+            "auto_fix_enabled": request.auto_fix_enabled,
+            "max_fix_iterations": request.max_fix_iterations,
+            "auto_fix_complete": False
         }
         
         # Run graph
