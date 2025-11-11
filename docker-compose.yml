@@ -122,6 +122,39 @@ services:
     depends_on:
       - api
 
+  # vLLM Local GPU Inference (Optional - requires NVIDIA GPU)
+  vllm:
+    build:
+      context: ./infra/docker
+      dockerfile: vllm.Dockerfile
+    container_name: webide_vllm
+    network_mode: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      MODEL_NAME: ${VLLM_MODEL:-deepseek-ai/deepseek-coder-6.7b-instruct}
+      MODEL_MAX_LENGTH: ${VLLM_MAX_LENGTH:-4096}
+      GPU_MEMORY_UTILIZATION: ${VLLM_GPU_MEMORY:-0.90}
+      MAX_NUM_SEQS: ${VLLM_MAX_SEQS:-16}
+      TENSOR_PARALLEL_SIZE: ${VLLM_TENSOR_PARALLEL:-1}
+      CUDA_VISIBLE_DEVICES: ${CUDA_VISIBLE_DEVICES:-0}
+    volumes:
+      - vllm_cache:/root/.cache/huggingface
+    shm_size: '2gb'
+    profiles:
+      - gpu  # Only start with --profile gpu
+    healthcheck:
+      test: ["CMD", "python3", "/app/healthcheck.py"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+
   # Nginx Reverse Proxy
   nginx:
     image: nginx:alpine
@@ -141,3 +174,4 @@ volumes:
   redis_data:
   shared_workspace:
   code_server_config:
+  vllm_cache:

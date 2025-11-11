@@ -10,6 +10,7 @@ from datetime import datetime
 
 from graph import create_agent_graph
 from config import settings
+from vllm_health import get_vllm_status, test_vllm_inference
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -143,3 +144,42 @@ async def approve_step(run_id: str, approved: bool, user_id: int):
 @app.get("/health")
 async def health():
     return {"status": "healthy", "service": "agent"}
+
+
+@app.get("/health/vllm")
+async def vllm_health():
+    """Check vLLM service health and availability"""
+    try:
+        status = await get_vllm_status()
+        return {
+            "status": "healthy" if status["available"] else "unavailable",
+            "vllm": status
+        }
+    except Exception as e:
+        logger.error(f"vLLM health check error: {str(e)}")
+        return {
+            "status": "error",
+            "error": str(e),
+            "vllm": {"available": False}
+        }
+
+
+@app.post("/test/vllm")
+async def test_vllm(prompt: str = "Write a Python function to add two numbers"):
+    """Test vLLM inference with a custom prompt"""
+    try:
+        result = await test_vllm_inference(prompt)
+        if result:
+            return {
+                "status": "success",
+                "prompt": prompt,
+                "response": result
+            }
+        else:
+            return {
+                "status": "failed",
+                "error": "vLLM inference failed or unavailable"
+            }
+    except Exception as e:
+        logger.error(f"vLLM test error: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
